@@ -1,0 +1,3 @@
+com\aidevops\aiservice\AiServiceApplication.class
+com\aidevops\aiservice\AiController.class
+com\aidevops\aiservice\GroqService.class

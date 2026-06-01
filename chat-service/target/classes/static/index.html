@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI System Design Assistant</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: radial-gradient(circle at top, #152b4e, #07101f 60%); color: #edf2ff; min-height: 100vh; display: flex; flex-direction: column; }
+    .header { background: linear-gradient(90deg, #0d2a45, #163d75); padding: 16px 24px; border-bottom: 1px solid #29509e; display: flex; align-items: center; gap: 12px; }
+    .dot { width: 12px; height: 12px; background: #ffd166; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .header h1 { font-size: 20px; font-weight: 700; color: #f8f8ff; }
+    .header span { font-size: 13px; color: #ffd166; }
+    .chat-container { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+    .message { display: flex; gap: 12px; max-width: 80%; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .message.bot .avatar { background: #2a4365; color: #f8f8ff; }
+    .message.user .avatar { background: #ff9f1c; color: #07101f; }
+    .bubble { padding: 14px 18px; border-radius: 18px; font-size: 14px; line-height: 1.7; }
+    .message.bot .bubble { background: rgba(14, 39, 71, 0.95); border: 1px solid #1f3c70; border-top-left-radius: 6px; }
+    .message.user .bubble { background: rgba(255, 159, 28, 0.15); border: 1px solid rgba(255, 159, 28, 0.35); border-top-right-radius: 6px; color: #ffefc7; }
+    .bubble pre { background: #0a1a33; padding: 10px; border-radius: 10px; overflow-x: auto; margin-top: 8px; font-size: 13px; border: 1px solid #1e3b67; }
+    .image-preview { max-width: 200px; max-height: 150px; border-radius: 10px; margin-top: 8px; border: 1px solid #1e3b67; }
+    .typing { display: flex; gap: 4px; padding: 12px 16px; background: rgba(14, 39, 71, 0.95); border: 1px solid #1f3c70; border-radius: 16px; border-top-left-radius: 4px; width: fit-content; }
+    .typing span { width: 8px; height: 8px; background: #ffd166; border-radius: 50%; animation: bounce 1.2s infinite; }
+    .typing span:nth-child(2){animation-delay:.2s} .typing span:nth-child(3){animation-delay:.4s}
+    @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+    .input-area { padding: 18px 24px; background: rgba(11, 28, 52, 0.96); border-top: 1px solid #2b4b82; display: flex; flex-direction: column; gap: 10px; }
+    .input-row { display: flex; gap: 12px; align-items: flex-end; }
+    textarea { flex: 1; background: #07101f; border: 1px solid #2b4b82; border-radius: 14px; padding: 14px 16px; color: #edf2ff; font-size: 14px; font-family: 'Segoe UI', sans-serif; resize: none; min-height: 52px; max-height: 140px; outline: none; transition: border-color 0.2s; }
+    textarea:focus { border-color: #ffd166; }
+    textarea::placeholder { color: #7ea8d6; }
+    .send-btn { width: 50px; height: 50px; background: #ffd166; border: 1px solid #ffd166; border-radius: 14px; color: #07101f; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0; }
+    .send-btn:hover { background: #fff1b8; }
+    .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .image-upload-area { display: flex; align-items: center; gap: 10px; }
+    .upload-btn { background: #0f2a4b; border: 1px dashed #3d6bb3; border-radius: 10px; padding: 8px 14px; color: #b8d4ff; font-size: 13px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+    .upload-btn:hover { border-color: #ffd166; color: #ffd166; }
+    .image-name { font-size: 12px; color: #ffd166; }
+    .clear-image { background: none; border: none; color: #ff6b6b; cursor: pointer; font-size: 16px; }
+    .suggestions { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 24px 12px; }
+    .suggestion { background: rgba(15, 39, 71, 0.9); border: 1px solid #29509e; border-radius: 24px; padding: 8px 16px; font-size: 12px; color: #dce9ff; cursor: pointer; transition: all 0.2s; }
+    .suggestion:hover { background: #1f508f; border-color: #3ea3ff; color: #fff; }
+    .chat-container::-webkit-scrollbar { width: 6px; }
+    .chat-container::-webkit-scrollbar-thumb { background: #1f4f7f; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div class="header">
+  <div class="dot"></div>
+  <h1>AI System Design Assistant</h1>
+  <span>● Architecture & Scalability Edition</span>
+</div>
+
+<div class="chat-container" id="chat">
+  <div class="message bot">
+    <div class="avatar">🤖</div>
+    <div class="bubble">
+      👋 Hello! I'm your AI System Design Assistant.<br><br>
+      Ask me anything about <strong>scalable architecture, distributed systems, APIs, reliability,</strong><br>
+      <strong>and system trade-offs.</strong><br><br>
+      📸 You can also <strong>upload a design diagram</strong> and I'll help you analyze it.
+    </div>
+  </div>
+</div>
+
+<div class="suggestions">
+    <div class="suggestion" onclick="quickAsk('How do I design a scalable e-commerce architecture?')">🛍️ Scalable e-commerce design</div>
+    <div class="suggestion" onclick="quickAsk('What are the trade-offs between monolithic and microservices architectures?')">⚖️ Monolith vs microservices</div>
+    <div class="suggestion" onclick="quickAsk('How should I design a fault-tolerant API system?')">🔁 Fault-tolerant APIs</div>
+    <div class="suggestion" onclick="quickAsk('How can I design for high availability in a distributed system?')">☁️ High availability design</div>
+  </div>
+
+<div class="input-area">
+  <div class="image-upload-area">
+    <label class="upload-btn" for="imageInput">
+      📎 Attach screenshot
+    </label>
+    <input type="file" id="imageInput" accept="image/*" style="display:none" onchange="handleImageSelect(this)">
+    <span class="image-name" id="imageName"></span>
+    <button class="clear-image" id="clearImage" onclick="clearImage()" style="display:none">✕</button>
+  </div>
+  <div class="input-row">
+    <textarea id="input" placeholder="Ask a system design question or describe your architecture..." rows="1"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"
+      oninput="this.style.height='48px';this.style.height=this.scrollHeight+'px'"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+  </div>
+</div>
+
+<script>
+  const chat = document.getElementById('chat');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('sendBtn');
+  let selectedImage = null;
+
+  function handleImageSelect(input) {
+    const file = input.files[0];
+    if (file) {
+      selectedImage = file;
+      document.getElementById('imageName').textContent = file.name;
+      document.getElementById('clearImage').style.display = 'inline';
+    }
+  }
+
+  function clearImage() {
+    selectedImage = null;
+    document.getElementById('imageInput').value = '';
+    document.getElementById('imageName').textContent = '';
+    document.getElementById('clearImage').style.display = 'none';
+  }
+
+  function addMessage(text, type, imageSrc) {
+    const msg = document.createElement('div');
+    msg.className = `message ${type}`;
+    const avatar = type === 'bot' ? '🤖' : '👤';
+    const formattedText = text
+      .replace(/```([\s\S]*?)```/g, '<pre>$1</pre>')
+      .replace(/\n/g, '<br>');
+    let imageHtml = '';
+    if (imageSrc) {
+      imageHtml = `<br><img src="${imageSrc}" class="image-preview" alt="uploaded">`;
+    }
+    msg.innerHTML = `
+      <div class="avatar">${avatar}</div>
+      <div class="bubble">${formattedText}${imageHtml}</div>
+    `;
+    chat.appendChild(msg);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function addTyping() {
+    const typing = document.createElement('div');
+    typing.className = 'message bot';
+    typing.id = 'typing';
+    typing.innerHTML = `<div class="avatar">🤖</div><div class="typing"><span></span><span></span><span></span></div>`;
+    chat.appendChild(typing);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function removeTyping() {
+    const t = document.getElementById('typing');
+    if (t) t.remove();
+  }
+
+  async function sendMessage() {
+    const question = input.value.trim();
+    if (!question && !selectedImage) return;
+
+    const displayText = question || 'Please analyze this image';
+    let imagePreview = null;
+
+    if (selectedImage) {
+      imagePreview = URL.createObjectURL(selectedImage);
+    }
+
+    addMessage(displayText, 'user', imagePreview);
+    input.value = '';
+    input.style.height = '48px';
+    sendBtn.disabled = true;
+    addTyping();
+
+    try {
+      let data;
+      if (selectedImage) {
+        const formData = new FormData();
+        formData.append('question', displayText);
+        formData.append('image', selectedImage);
+        const response = await fetch('/chat/ask-with-image', {
+          method: 'POST',
+          body: formData
+        });
+        data = await response.json();
+      } else {
+        const response = await fetch('/chat/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question })
+        });
+        data = await response.json();
+      }
+      removeTyping();
+      addMessage(data.answer || data.error, 'bot');
+      clearImage();
+    } catch (error) {
+      removeTyping();
+      addMessage('Sorry, something went wrong. Please try again.', 'bot');
+    }
+
+    sendBtn.disabled = false;
+    input.focus();
+  }
+
+  function quickAsk(question) {
+    input.value = question;
+    sendMessage();
+  }
+</script>
+</body>
+</html>

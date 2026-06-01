@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  ai-service:
+    build:
+      context: ./ai-service
+    image: razz0018/ai-service:1.0.0
+    ports:
+      - "8082:8080"
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    networks:
+      - system-design-net
+
+  chat-service:
+    build:
+      context: ./chat-service
+    image: razz0018/chat-service:1.0.0
+    ports:
+      - "8081:8081"
+    environment:
+      - AI_SERVICE_URL=http://ai-service:8080
+    depends_on:
+      - ai-service
+    networks:
+      - system-design-net
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+    image: razz0018/api-gateway:1.0.0
+    ports:
+      - "8080:8083"
+    environment:
+      - CHAT_SERVICE_URL=http://chat-service:8081
+      - AI_SERVICE_URL=http://ai-service:8080
+    depends_on:
+      - chat-service
+      - ai-service
+    networks:
+      - system-design-net
+
+networks:
+  system-design-net:
+    driver: bridge

@@ -1,0 +1,39 @@
+pipeline {
+    agent any
+    environment {
+        DOCKER_IMAGE = "razz0018/raj_ai_agent"
+        DOCKER_TAG = "1.0.0"
+        DOCKER_USER = "razz0018"
+        PROJECT_DIR = "D:\Ai-System-Design\chat-service"
+        DOCKER_HOST = "tcp://localhost:2375"
+    }
+    stages {
+        stage('Build Maven Project') {
+            steps {
+                bat "cd %PROJECT_DIR% && mvn clean install -DskipTests"
+            }
+        }
+        stage('Build Docker Image') {
+            steps {
+                bat "cd %PROJECT_DIR% && docker build -t %DOCKER_IMAGE%:%DOCKER_TAG% ."
+            }
+        }
+        stage('Push to DockerHub') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+                    bat "docker login -u %DOCKER_USER% -p %DOCKER_PASS%"
+                    bat "cd %PROJECT_DIR% && docker push %DOCKER_IMAGE%:%DOCKER_TAG%"
+                }
+            }
+        }
+        stage('Done') {
+            steps {
+                echo 'chat-service pipeline completed!'
+            }
+        }
+    }
+}
